@@ -1,0 +1,21 @@
+name: React CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+  
+    steps:
+      - name: Print message
+        run: echo "Welcome to first CI"
+
+      - name: Run commands
+        run: |
+         pwd 
+         whoami 
+         uname -a
+    

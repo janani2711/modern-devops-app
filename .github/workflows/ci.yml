@@ -18,4 +18,34 @@ jobs:
          pwd 
          whoami 
          uname -a
-    
+         cat /etc/os-release
+         lscpu
+         nproc
+         free -h
+         df -h
+         ls -la
+      
+      - name: Env versions
+        run: |
+          git --version
+          node --version
+          npm --version
+          python3 --version
+          docker --version
+
+      - name: Github cred
+        run: |
+          echo "$GITHUB_REPOSITORY"
+          echo "$GITHUB_WORKSPACE"
+          echo "$GITHUB_SHA"
+          echo "$GITHUB_REF"
+          echo "$GITHUB_ACTOR"
+          echo "$GITHUB_RUN_ID"
+          echo "$RUNNER_OS"
+          echo "$RUNNER_ARCH"
+
+      - name: Transfer all to file
+        run: |
+          echo "Learning DevOps" > demo.txt
+          cat demo.txt
+          ls -la

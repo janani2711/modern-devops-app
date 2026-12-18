@@ -66,8 +66,26 @@ function App() {
   return (
     <main className="app-container">
       <header className="app-header">
-        <h1>Task Manager</h1>
-        <p className="app-subtitle">Modern DevOps Project — v1.0</p>
+        <div className="title-row mr-10">
+          <span className="title-icon mr-5" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+          </span>
+          <h1 classname="mr-5">Task Manager</h1>
+        </div>
+        <p className="app-subtitle">
+          <span className="subtitle-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+              <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+              <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+              <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+            </svg>
+          </span>
+          <span>Modern DevOps Project v2.0</span>
+        </p>
       </header>
 
       <form className="task-form" onSubmit={handleAddTask} noValidate>

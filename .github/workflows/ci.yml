@@ -4,48 +4,41 @@ on:
   push:
     branches:
       - main
+      - develop
+  pull_request:
+    branches:
+      - main
 
 jobs:
-  build:
+  build-and-validate:
     runs-on: ubuntu-latest
   
     steps:
       - name: Print message
-        run: echo "Welcome to first CI"
-
-      - name: Run commands
-        run: |
-         pwd 
-         whoami 
-         uname -a
-         cat /etc/os-release
-         lscpu
-         nproc
-         free -h
-         df -h
-         ls -la
+        run: echo "FIrst CI for React app"
       
-      - name: Env versions
+      - name: Checkout to soruce code
+        uses: actions/checkout@v4
+
+      - name: Set up node version 
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22' 
+      
+      - name: Verfiy node versions
         run: |
-          git --version
           node --version
           npm --version
-          python3 --version
-          docker --version
 
-      - name: Github cred
+      - name: Install dependencies
+        run: npm ci
+        
+      - name: validate
         run: |
-          echo "$GITHUB_REPOSITORY"
-          echo "$GITHUB_WORKSPACE"
-          echo "$GITHUB_SHA"
-          echo "$GITHUB_REF"
-          echo "$GITHUB_ACTOR"
-          echo "$GITHUB_RUN_ID"
-          echo "$RUNNER_OS"
-          echo "$RUNNER_ARCH"
-
-      - name: Transfer all to file
+          npm run lint
+          npm run build
+      
+      - name: validating results 
         run: |
-          echo "Learning DevOps" > demo.txt
-          cat demo.txt
-          ls -la
+          ls -lh dist/
+          test -f dist/index.html   

@@ -52,11 +52,15 @@ jobs:
           npm run lint
           npm run build
 
-      - name: validating results 
+      - name: Validating results
         shell: bash
         run: |
-          ls -lh "$production_build_path/"
-          test -f "$production_build_path/"index.html   
+          echo "BUILD_DIR=$BUILD_DIR"
+          pwd
+          ls -la
+          test -n "$BUILD_DIR"
+          ls -lh "$BUILD_DIR/"
+          test -f "$BUILD_DIR/index.html"
 
   production-build:
     needs: build-and-validate
@@ -102,8 +106,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
          name: ${{env.ARTIFACT_NAME}}
-         path: ${{env.production_build_path}}
-         retention-days: ${{vars.retention_days}}
+         path: ${{env.BUILD_DIR}}
+         retention-days: ${{vars.RETENTION_DAYS}}
          if-no-files-found: error
 
   qa-validation-build:
@@ -115,11 +119,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ${{env.ARTIFACT_NAME}}
-          path:  ${{env.qa-build_path}}
+          path:  ${{env.QA_BUILD_DIR}}
 
       - name: Validating results
         run: |
-          ls -lh "$QA_BUILDDIR/"
+          ls -lh "$QA_BUILD_DIR/"
           test -f "$QA_BUILD_DIR/"index.html
 
       - name: Report failure

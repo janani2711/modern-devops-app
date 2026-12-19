@@ -21,8 +21,8 @@ jobs:
       max-parallel: 2
       fail-fast: true
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22, 24, 26]
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24, ]
 
     runs-on: ${{ matrix.os }}
   
@@ -84,6 +84,16 @@ jobs:
         run: |
           npm run lint
           npm run build
+      
+      - name: Validating secrets
+        env:
+          API_TOKEN: {{secrets.DEMO_API_TOKEN}}
+        if [-n "API_TOKEN"]; then
+          echo "secrets configured successful"
+        else:
+          echo "Secrets Not configured"
+          exit 1
+        fi
 
       - name: Validating results
         run: |

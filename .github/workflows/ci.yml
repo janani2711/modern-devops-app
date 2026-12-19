@@ -52,6 +52,7 @@ jobs:
         node: [22, 24 ]
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10  
   
     steps:
       - name: Print message
@@ -95,11 +96,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        
+        timeout-minutes: 5
+
       - name: validate
         run: |
           npm run lint
           npm run build
+        timeout-minutes: 4
 
       - name: Validating results
         shell: bash
@@ -115,6 +118,7 @@ jobs:
     needs: build-and-validate
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10  
 
     steps:
       - name: Checkout to soruce code
@@ -128,12 +132,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+        timeout-minutes: 5
 
       - name: validate
         run: |
           npm run lint
           npm run build
-      
+        timeout-minutes: 4
+
       - name: Validating secrets
         env:
           API_TOKEN: ${{ secrets.DEMO_API_TOKEN }}
@@ -145,6 +151,7 @@ jobs:
             echo "Secrets not configured"
             exit 1
           fi
+        timeout-minutes: 1
 
       - name: Validating results
         run: |
@@ -170,17 +177,19 @@ jobs:
          path: ${{env.BUILD_DIR}}
          retention-days: ${{vars.RETENTION_DAYS}}
          if-no-files-found: error
+        timeout-minutes: 2
 
   qa-validation-build:
     needs: production-build
     runs-on: ubuntu-latest
-
+    timeout-minutes: 5  
     steps:
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
           name: ${{env.ARTIFACT_NAME}}
           path:  ${{env.QA_BUILD_DIR}}
+        timeout-minutes: 2
 
       - name: Validating results
         run: |

@@ -8,6 +8,30 @@ on:
   pull_request:
     branches:
       - main
+  
+  workflow_dispatch:
+    inputs:
+      build_production:
+        description: "Enable Production Build"
+        required: true
+        default: true
+        type: boolean
+      
+      log_level:
+        description: "Select log level"
+        required: true
+        default: info
+        type: choice
+        options:
+          - info
+          - debug
+          - warning
+      
+      release_version:
+        description: "Select the release version"
+        required: false
+        default: Manual excuetion
+        type: string
 
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}

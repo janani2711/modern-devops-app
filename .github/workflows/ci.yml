@@ -9,6 +9,12 @@ on:
     branches:
       - main
 
+env:
+  APP_NAME: React app
+  ARTIFACT_NAME: React-production
+  BUILD_DIR: dist
+  QA_BUILD_DIR: qa-build
+
 jobs:
   build-and-validate:
     strategy:
@@ -49,8 +55,8 @@ jobs:
       - name: validating results 
         shell: bash
         run: |
-          ls -lh dist/
-          test -f dist/index.html   
+          ls -lh "$production_build_path/"
+          test -f "$production_build_path/"index.html   
 
   production-build:
     needs: build-and-validate
@@ -64,7 +70,7 @@ jobs:
       - name: Set up node version
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{vars.PROD_NODE_VERSION}}
           cache: npm
 
       - name: Install dependencies
@@ -77,8 +83,8 @@ jobs:
 
       - name: Validating results
         run: |
-          ls -lh dist/
-          test -f dist/index.html
+          ls -lh "$BUILD_DIR/"
+          test -f "$BUILD_DIR/"index.html   
 
       - name: Report success
         if: ${{ success() }}
@@ -95,9 +101,9 @@ jobs:
       - name: Upload Artifate
         uses: actions/upload-artifact@v4
         with:
-         name: React-production
-         path: dist/
-         retention-days: 7
+         name: ${{env.ARTIFACT_NAME}}
+         path: ${{env.production_build_path}}
+         retention-days: ${{vars.retention_days}}
          if-no-files-found: error
 
   qa-validation-build:
@@ -108,13 +114,13 @@ jobs:
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
-          name: React-production
-          path:  qa-build/
+          name: ${{env.ARTIFACT_NAME}}
+          path:  ${{env.qa-build_path}}
 
       - name: Validating results
         run: |
-          ls -lh qa-build/
-          test -f qa-build/index.html
+          ls -lh "$QA_BUILDDIR/"
+          test -f "$QA_BUILD_DIR/"index.html
 
       - name: Report failure
         if: ${{failure()}}

@@ -80,8 +80,7 @@ jobs:
           ls -lh dist/
           test -f dist/index.html
 
-            - name: Report success
-            
+      - name: Report success
         if: ${{ success() }}
         run: echo "Validation successful"
 

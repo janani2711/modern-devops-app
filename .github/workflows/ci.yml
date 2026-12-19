@@ -57,6 +57,28 @@ jobs:
       - name: Print message
         run: echo "FIrst CI for React app"
       
+      - name: Print execution information
+        env:
+         TRIGGER_TYPE: ${{ github.event_name }}
+         BRANCH_REF: ${{ github.ref }}
+         LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+         RELEASE_VERSION: ${{ inputs.release_version || 'automatic' }}
+         COMMIT_SHA: ${{ github.sha }}
+         TRIGGERED_BY: ${{ github.actor }}
+         RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
+        run: |
+          echo "========== CI EXECUTION DETAILS =========="
+          echo "Application: $APP_NAME"
+          echo "Trigger: $TRIGGER_TYPE"
+          echo "Branch: $BRANCH_REF"
+          echo "Log Level: $LOG_LEVEL"
+          echo "Release Version: $RELEASE_VERSION"
+          echo "Commit SHA: $COMMIT_SHA"
+          echo "Triggered By: $TRIGGERED_BY"
+          echo "Run Number: $RUN_NUMBER"
+          echo "=========================================="
+
       - name: Checkout to soruce code
         uses: actions/checkout@v4
 

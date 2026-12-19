@@ -11,7 +11,14 @@ on:
 
 jobs:
   build-and-validate:
-    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22, 24, 26]
+
+    runs-on: ${{ matrix.os }}
   
     steps:
       - name: Print message
@@ -23,7 +30,8 @@ jobs:
       - name: Set up node version 
         uses: actions/setup-node@v4
         with:
-          node-version: '22' 
+          node-version: ${{ matrix.node }}
+          cache: npm
       
       - name: Verfiy node versions
         run: |
@@ -45,32 +53,9 @@ jobs:
         run: |
           npm run lint
           npm run build
-      
-      - name: Restoring output
-        uses: actions/upload-artifact@v4
-        with:
-          name: Production build
-          path: dist/
-          retention-days: 7
-          if-no-files-found: error
 
       - name: validating results 
+        shell: bash
         run: |
           ls -lh dist/
           test -f dist/index.html   
-    
-  qa-validation:
-    needs: build-and-validate
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Downloading output
-        uses: actions/download-artifact@v4
-        with:
-          name: Production build
-          path: qa-build/
-        
-      - name: validating qa build
-        run: |
-          ls -lh qa-build/
-          test -f qa-build/index.html   

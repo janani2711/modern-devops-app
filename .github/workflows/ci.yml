@@ -199,3 +199,36 @@ jobs:
       - name: Report failure
         if: ${{failure()}}
         run: echo "validation failed"
+  
+  pipeline-summary:
+    needs: [build-and-validate , production-build , qa-validation-build]
+    if: ${{always()}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Creating an Pipeline Summary
+        env:
+          MATRIX_RESULT: ${{ needs.build-and-validate.result }}
+          PROD_RESULT: ${{ needs.production-build.result }}
+          QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
+          BRANCH_REF: ${{github.ref}}
+          COMMIT_SHA: ${{ github.sha }}
+          TRIGGER_TYPE: ${{ github.event_name }}
+          TRIGGERED_BY: ${{ github.actor }}
+          RUN_NUMBER: ${{ github.run_number }}
+
+        shell: bash
+        run: |
+          echo "## CI Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Application Name** : **$APP_NAME**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Branch Name** : **$BRANCH_REF**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Commit SHA** : **$COMMIT_SHA**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Trigger Type** : **$TRIGGER_TYPE**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Triggered By** : **$TRIGGERED_BY**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Run Number** : **$RUN_NUMBER**" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Job Results" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Matrix Results** : **$MATRIX_RESULT**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Production Results** : **$PROD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **QA Results** : **$QA_BUILD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Artifact Name** : **$ARTIFACT_NAME**" >> "$GITHUB_STEP_SUMMARY"

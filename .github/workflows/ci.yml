@@ -114,8 +114,30 @@ jobs:
           ls -lh "$BUILD_DIR/"
           test -f "$BUILD_DIR/index.html"
 
-  production-build:
+  Security-scans:
     needs: build-and-validate
+    if: ${{ success() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+     
+    steps:
+      - name: Checkout to soruce code
+        uses: actions/checkout@v4
+
+      - name: Set up node version
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{vars.PROD_NODE_VERSION}}
+          cache: npm
+        
+      - name: Audit the dependency
+        run: |
+          npm audit
+          npm audit --audit-level=high
+          npm audit --json   
+
+  production-build:
+    needs: [Security-scans]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10  
@@ -199,9 +221,9 @@ jobs:
       - name: Report failure
         if: ${{failure()}}
         run: echo "validation failed"
-  
+
   pipeline-summary:
-    needs: [build-and-validate , production-build , qa-validation-build]
+    needs: [build-and-validate , production-build , qa-validation-build, Security-scans]
     if: ${{always()}}
     runs-on: ubuntu-latest
     timeout-minutes: 2

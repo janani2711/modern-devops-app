@@ -131,13 +131,27 @@ jobs:
           cache: npm
         
       - name: Audit the dependency
-        run: |
-          npm audit
-          npm audit --audit-level=high
-          npm audit --json   
+        run: npm audit --audit-level=high
+
+  secret-scans:
+    needs: build-and-validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN}}
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
   production-build:
-    needs: [Security-scans]
+    needs: [Security-scans, secret-scans]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10  
@@ -157,6 +171,7 @@ jobs:
         timeout-minutes: 5
 
       - name: validate
+        shell: bash
         run: |
           npm run lint
           npm run build
@@ -223,7 +238,7 @@ jobs:
         run: echo "validation failed"
 
   pipeline-summary:
-    needs: [build-and-validate , production-build , qa-validation-build, Security-scans]
+    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans]
     if: ${{always()}}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -234,6 +249,8 @@ jobs:
           MATRIX_RESULT: ${{ needs.build-and-validate.result }}
           PROD_RESULT: ${{ needs.production-build.result }}
           QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
+          SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result}}
+          SECRET_SCANS_RESULT: ${{ needs.secret-scans.result }}
           BRANCH_REF: ${{github.ref}}
           COMMIT_SHA: ${{ github.sha }}
           TRIGGER_TYPE: ${{ github.event_name }}
@@ -251,6 +268,8 @@ jobs:
           echo "- **Run Number** : **$RUN_NUMBER**" >> "$GITHUB_STEP_SUMMARY"
           echo "### Job Results" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Matrix Results** : **$MATRIX_RESULT**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Security Scans Results** : **$SECURITY_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Secret Scans Results** : **$SECRET_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"    
           echo "- **Production Results** : **$PROD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **QA Results** : **$QA_BUILD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Artifact Name** : **$ARTIFACT_NAME**" >> "$GITHUB_STEP_SUMMARY"

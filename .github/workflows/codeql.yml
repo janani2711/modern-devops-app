@@ -36,6 +36,6 @@ jobs:
           queries: security-extended
 
       - name: CodeQL analysis
-        uses: github/codeq-action/analyze@v4
+        uses: github/codeql-action/analyze@v4
 
 

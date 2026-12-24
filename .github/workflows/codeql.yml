@@ -29,13 +29,13 @@ jobs:
           fetch-depth: 0
       
       - name: CodeQL Initialize
-        uses: github/codeql-actions/init@v4
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           build-mode: none
           queries: security-extended
 
       - name: CodeQL analysis
-        uses: github/codeq-actions/analyze@v4
+        uses: github/codeq-action/analyze@v4
 
 

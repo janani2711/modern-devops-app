@@ -1,0 +1,11 @@
+* @janani2711
+
+/src/* @janani2711
+
+/.github/workflows/* @janani2711
+
+/package.json @janani2711
+
+/package-lock.json @janani2711
+
+/.github/CODEOWNERS @janani2711

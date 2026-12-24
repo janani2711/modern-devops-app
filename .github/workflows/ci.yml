@@ -36,6 +36,10 @@ on:
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}
   cancel-in-progress: true
+
+permissions:
+  contents: read
+
 env:
   APP_NAME: React app
   ARTIFACT_NAME: React-production
@@ -217,6 +221,7 @@ jobs:
         timeout-minutes: 2
 
   qa-validation-build:
+    permissions: {}
     needs: production-build
     runs-on: ubuntu-latest
     timeout-minutes: 5  
@@ -238,6 +243,7 @@ jobs:
         run: echo "validation failed"
 
   pipeline-summary:
+    permissions: {}
     needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans]
     if: ${{always()}}
     runs-on: ubuntu-latest

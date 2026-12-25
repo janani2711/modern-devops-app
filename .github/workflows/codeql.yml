@@ -19,7 +19,7 @@ jobs:
   codeql-analysis:
     permissions: 
           contents: read
-          security-events: write
+          security-events: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

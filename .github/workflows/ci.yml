@@ -118,6 +118,22 @@ jobs:
           ls -lh "$BUILD_DIR/"
           test -f "$BUILD_DIR/index.html"
 
+      - name: Identify Pull Request Source
+        env:
+            PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+            FORK_PR: ${{ github.event.pull_request.head.repo.fork }}
+        if: ${{github.event_name == 'pull_request'}}
+        shell: bash
+        run: |
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "Dependabot Pull Request"
+          elif [ "$FORK_PR" = "true" ]; then
+            echo "External Fork Pull Request"
+          else 
+            echo "Internal Pull Request"
+          fi
+          
+
   Security-scans:
     needs: build-and-validate
     if: ${{ success() }}
@@ -198,7 +214,7 @@ jobs:
         run: |
           ls -lh "$BUILD_DIR/"
           test -f "$BUILD_DIR/"index.html   
-
+        
       - name: Report success
         if: ${{ success() }}
         run: echo "Validation successful"

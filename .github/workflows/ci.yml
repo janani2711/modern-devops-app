@@ -164,8 +164,7 @@ jobs:
            exit 1
            ;;
          esac
-         echo "Simulating dependency scanner failure"
-         exit 1
+         npm audit --audit-level="$AUDIT_LEVEL"
 
   secret-scans:
     needs: build-and-validate
@@ -183,7 +182,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN}}
           GITLEAKS_ENABLE_COMMENTS: "false"
-
+      
+      - name: Simulate secret scanner failure
+        run: |
+         echo "Simulating secret scanner failure"
+         exit 1
+         
   security-gate:
     needs: [build-and-validate, Security-scans, secret-scans]
     permissions: {}

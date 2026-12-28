@@ -47,21 +47,101 @@ env:
   QA_BUILD_DIR: qa-build
 
 jobs:
-  Simulate-build-validation-failure:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set up node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+  build-and-validate:
+    strategy:
+      max-parallel: 2
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24 ]
 
-      - name: Simulate failure
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10  
+  
+    steps:
+      - name: Print message
+        run: echo "FIrst CI for React app"
+      
+      - name: Print execution information
+        env:
+         TRIGGER_TYPE: ${{ github.event_name }}
+         BRANCH_REF: ${{ github.ref }}
+         LOG_LEVEL: ${{ inputs.log_level || 'info' }}
+         RELEASE_VERSION: ${{ inputs.release_version || 'automatic' }}
+         COMMIT_SHA: ${{ github.sha }}
+         TRIGGERED_BY: ${{ github.actor }}
+         RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
         run: |
-          echo "Simulating failure"
+          echo "========== CI EXECUTION DETAILS =========="
+          echo "Application: $APP_NAME"
+          echo "Trigger: $TRIGGER_TYPE"
+          echo "Branch: $BRANCH_REF"
+          echo "Log Level: $LOG_LEVEL"
+          echo "Release Version: $RELEASE_VERSION"
+          echo "Commit SHA: $COMMIT_SHA"
+          echo "Triggered By: $TRIGGERED_BY"
+          echo "Run Number: $RUN_NUMBER"
+          echo "=========================================="
+
+      - name: Checkout to soruce code
+        uses: actions/checkout@v7
+
+      - name: Set up node version 
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      
+      - name: Verfiy node versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+        timeout-minutes: 5
+
+      - name: Simulate build validation failure
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.node == 22 }}
+        run: |
+          echo "Simulating build validation failure"
           exit 1
-           
+
+      - name: validate
+        run: |
+          npm run lint
+          npm run build
+        timeout-minutes: 4
+
+      - name: Validating results
+        shell: bash
+        run: |
+          echo "BUILD_DIR=$BUILD_DIR"
+          pwd
+          ls -la
+          test -n "$BUILD_DIR"
+          ls -lh "$BUILD_DIR/"
+          test -f "$BUILD_DIR/index.html"
+
+      - name: Identify Pull Request Source
+        env:
+            PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+            FORK_PR: ${{ github.event.pull_request.head.repo.fork }}
+        if: ${{github.event_name == 'pull_request'}}
+        shell: bash
+        run: |
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "Dependabot Pull Request"
+          elif [ "$FORK_PR" = "true" ]; then
+            echo "External Fork Pull Request"
+          else 
+            echo "Internal Pull Request"
+          fi
+          
+
   Security-scans:
-    needs: Simulate-build-validation-failure
+    needs: build-and-validate
     if: ${{ success() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -93,7 +173,7 @@ jobs:
          npm audit --audit-level="$AUDIT_LEVEL"
 
   secret-scans:
-    needs: Simulate-build-validation-failure
+    needs: build-and-validate
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -110,7 +190,7 @@ jobs:
           GITLEAKS_ENABLE_COMMENTS: "false"
       
   security-gate:
-    needs: [ Security-scans, secret-scans]
+    needs: [build-and-validate, Security-scans, secret-scans]
     permissions: {}
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -220,7 +300,7 @@ jobs:
 
   pipeline-summary:
     permissions: {}
-    needs: [production-build , qa-validation-build, Security-scans, secret-scans, security-gate]
+    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans, security-gate]
     if: ${{always()}}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -228,7 +308,7 @@ jobs:
     steps:
       - name: Creating an Pipeline Summary
         env:
-         
+          MATRIX_RESULT: ${{ needs.build-and-validate.result }}
           PROD_RESULT: ${{ needs.production-build.result }}
           QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
           SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result}}

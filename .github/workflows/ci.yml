@@ -151,7 +151,20 @@ jobs:
           cache: npm
         
       - name: Audit the dependency
-        run: npm audit --audit-level=high
+        shell: bash
+        env:
+          AUDIT_LEVEL: ${{vars.AUDIT_LEVEL|| 'high'}}
+        run: |
+         case "$AUDIT_LEVEL" in
+          low|moderate|high|critical)
+           echo "Valid value"
+           ;;
+           *)
+           echo "Invalid value"
+           exit 1
+           ;;
+         esac
+         npm audit --audit-level="$AUDIT_LEVEL"     
 
   secret-scans:
     needs: build-and-validate
@@ -169,9 +182,42 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN}}
           GITLEAKS_ENABLE_COMMENTS: "false"
+      
+  security-gate:
+    needs: [build-and-validate, Security-scans, secret-scans]
+    permissions: {}
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Store all results
+        shell: bash
+        env:
+          BUILD_RES: ${{needs.build-and-validate.result}}
+          SECURITY_RES: ${{needs.Security-scans.result}}
+          SECRET_RES: ${{needs.secret-scans.result}}
+        run: |
+            if [ "$BUILD_RES" != "success" ]; then
+              echo "::error::Build validation unsuccessful"
+            fi
+
+            if [ "$SECURITY_RES" != "success" ]; then
+              echo "::error::Dependency security scan unsuccessful"
+            fi
+
+            if [ "$SECRET_RES" != "success" ]; then
+               echo "::error::Secret security scan unsuccessful"
+            fi
+            
+            if [ "$BUILD_RES" = "success" ] && [ "$SECURITY_RES" = "success" ] && [ "$SECRET_RES" = "success" ]; then
+             echo "::notice::All security checks passed"
+            else
+             echo "::error::Security gate rejected the build"
+             exit 1
+            fi
 
   production-build:
-    needs: [Security-scans, secret-scans]
+    needs: [security-gate]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10  
@@ -259,39 +305,116 @@ jobs:
         run: echo "validation failed"
 
   pipeline-summary:
-    permissions: {}
-    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans]
-    if: ${{always()}}
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
+     permissions: {}
+     needs:
+      - build-and-validate
+      - production-build
+      - qa-validation-build
+      - Security-scans
+      - secret-scans
+      - security-gate
 
-    steps:
-      - name: Creating an Pipeline Summary
+     if: ${{ always() }}
+     runs-on: ubuntu-latest
+     timeout-minutes: 2
+
+     steps:
+      - name: Create centralized security report
+        shell: bash
         env:
           MATRIX_RESULT: ${{ needs.build-and-validate.result }}
           PROD_RESULT: ${{ needs.production-build.result }}
           QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
-          SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result}}
+          SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result }}
           SECRET_SCANS_RESULT: ${{ needs.secret-scans.result }}
-          BRANCH_REF: ${{github.ref}}
+          SECURITY_GATE_RESULT: ${{ needs.security-gate.result }}
+          AUDIT_LEVEL: ${{ vars.AUDIT_LEVEL || 'high' }}
+          BRANCH_REF: ${{ github.ref }}
           COMMIT_SHA: ${{ github.sha }}
           TRIGGER_TYPE: ${{ github.event_name }}
           TRIGGERED_BY: ${{ github.actor }}
           RUN_NUMBER: ${{ github.run_number }}
 
-        shell: bash
         run: |
-          echo "## CI Pipeline Summary" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Application Name** : **$APP_NAME**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Branch Name** : **$BRANCH_REF**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Commit SHA** : **$COMMIT_SHA**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Trigger Type** : **$TRIGGER_TYPE**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Triggered By** : **$TRIGGERED_BY**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Run Number** : **$RUN_NUMBER**" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Job Results" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Matrix Results** : **$MATRIX_RESULT**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Security Scans Results** : **$SECURITY_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Secret Scans Results** : **$SECRET_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"    
-          echo "- **Production Results** : **$PROD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **QA Results** : **$QA_BUILD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Artifact Name** : **$ARTIFACT_NAME**" >> "$GITHUB_STEP_SUMMARY"
+          format_status() {
+            case "$1" in
+              success)
+                echo "Passed"
+                ;;
+              failure)
+                echo "Failed"
+                ;;
+              skipped)
+                echo "Skipped"
+                ;;
+              cancelled)
+                echo "Cancelled"
+                ;;
+              *)
+                echo "Unknown"
+                ;;
+            esac
+          }
+
+          BUILD_STATUS=$(format_status "$MATRIX_RESULT")
+          SECURITY_STATUS=$(format_status "$SECURITY_SCANS_RESULT")
+          SECRET_STATUS=$(format_status "$SECRET_SCANS_RESULT")
+          GATE_STATUS=$(format_status "$SECURITY_GATE_RESULT")
+          PROD_STATUS=$(format_status "$PROD_RESULT")
+          QA_STATUS=$(format_status "$QA_BUILD_RESULT")
+
+          PASSED_SCANS=0
+
+          if [ "$SECURITY_SCANS_RESULT" = "success" ]; then
+            PASSED_SCANS=$((PASSED_SCANS + 1))
+          fi
+
+          if [ "$SECRET_SCANS_RESULT" = "success" ]; then
+            PASSED_SCANS=$((PASSED_SCANS + 1))
+          fi
+
+          if [ "$SECURITY_GATE_RESULT" = "success" ]; then
+            PROMOTION_STATUS="Approved"
+          else
+            PROMOTION_STATUS="Rejected"
+          fi
+
+          {
+            echo "## CI/CD Pipeline Summary"
+            echo ""
+            echo "### Execution Information"
+            echo "| Parameter | Value |"
+            echo "|---|---|"
+            echo "| Application | $APP_NAME |"
+            echo "| Branch | $BRANCH_REF |"
+            echo "| Commit SHA | $COMMIT_SHA |"
+            echo "| Trigger Type | $TRIGGER_TYPE |"
+            echo "| Triggered By | $TRIGGERED_BY |"
+            echo "| Run Number | $RUN_NUMBER |"
+            echo ""
+            echo "### Security Policy"
+            echo "| Policy | Value |"
+            echo "|---|---|"
+            echo "| Configured Audit Threshold | $AUDIT_LEVEL |"
+            echo "| Enforcement Policy | Fail Closed |"
+            echo "| Security Scans Passed | $PASSED_SCANS/2 |"
+            echo ""
+            echo "### Security Validation Results"
+            echo "| Security Check | Result |"
+            echo "|---|---|"
+            echo "| Matrix Build Validation | $BUILD_STATUS |"
+            echo "| Dependency Vulnerability Scan | $SECURITY_STATUS |"
+            echo "| Gitleaks Secret Scan | $SECRET_STATUS |"
+            echo "| Centralized Security Gate | $GATE_STATUS |"
+            echo ""
+            echo "### Production Promotion"
+            echo "| Parameter | Result |"
+            echo "|---|---|"
+            echo "| Security Gate Decision | $PROMOTION_STATUS |"
+            echo "| Production Build | $PROD_STATUS |"
+            echo "| QA Validation | $QA_STATUS |"
+            echo "| Artifact Name | $ARTIFACT_NAME |"
+            echo ""
+            echo "> Security approval does not guarantee deployment."
+            echo "> CodeQL is evaluated separately."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -151,7 +151,20 @@ jobs:
           cache: npm
         
       - name: Audit the dependency
-        run: npm audit --audit-level=high
+        shell: bash
+        env:
+          AUDIT_LEVEL: ${{vars.AUDIT_LEVEL|| 'high'}}
+        run: |
+         case "$AUDIT_LEVEL" in
+          low|moderate|high|critical)
+           echo "Valid value"
+           ;;
+           *)
+           echo "Invalid value"
+           exit 1
+           ;;
+         esac
+         npm audit --audit-level="$AUDIT_LEVEL"
 
   secret-scans:
     needs: build-and-validate

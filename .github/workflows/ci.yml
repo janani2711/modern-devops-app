@@ -220,7 +220,7 @@ jobs:
 
   pipeline-summary:
     permissions: {}
-    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans, security-gate]
+    needs: [production-build , qa-validation-build, Security-scans, secret-scans, security-gate]
     if: ${{always()}}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -228,7 +228,7 @@ jobs:
     steps:
       - name: Creating an Pipeline Summary
         env:
-          MATRIX_RESULT: ${{ needs.build-and-validate.result }}
+         
           PROD_RESULT: ${{ needs.production-build.result }}
           QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
           SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result}}

@@ -102,12 +102,6 @@ jobs:
         run: npm ci
         timeout-minutes: 5
 
-      - name: Simulate build validation failure
-        if: ${{ matrix.os == 'ubuntu-latest' && matrix.node == 22 }}
-        run: |
-          echo "Simulating build validation failure"
-          exit 1
-
       - name: validate
         run: |
           npm run lint
@@ -170,7 +164,7 @@ jobs:
            exit 1
            ;;
          esac
-         npm audit --audit-level="$AUDIT_LEVEL"
+         npm audit --audit-level="$AUDIT_LEVEL"     
 
   secret-scans:
     needs: build-and-validate
@@ -203,13 +197,25 @@ jobs:
           SECURITY_RES: ${{needs.Security-scans.result}}
           SECRET_RES: ${{needs.secret-scans.result}}
         run: |
-            if [ "$BUILD_RES" = "success" ] && [ "$SECURITY_RES" = "success" ] && [ "$SECRET_RES" = "success" ] ;then
-              echo "Success"
+            if [ "$BUILD_RES" != "success" ]; then
+              echo "::error::Build validation unsuccessful"
+            fi
+
+            if [ "$SECURITY_RES" != "success" ]; then
+              echo "::error::Dependency security scan unsuccessful"
+            fi
+
+            if [ "$SECRET_RES" != "success" ]; then
+               echo "::error::Secret security scan unsuccessful"
+            fi
+            
+            if [ "$BUILD_RES" = "success" ] && [ "$SECURITY_RES" = "success" ] && [ "$SECRET_RES" = "success" ]; then
+             echo "::notice::All security checks passed"
             else
-             echo "Failure"
+             echo "::error::Security gate rejected the build"
              exit 1
             fi
-     
+
   production-build:
     needs: [security-gate]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}

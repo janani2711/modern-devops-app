@@ -153,7 +153,7 @@ jobs:
       - name: Audit the dependency
         shell: bash
         env:
-          AUDIT_LEVEL: ${{vars.AUDIT_LEVEL|| 'high'}}
+          AUDIT_LEVEL: invalid
         run: |
          case "$AUDIT_LEVEL" in
           low|moderate|high|critical)

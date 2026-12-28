@@ -170,8 +170,29 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN}}
           GITLEAKS_ENABLE_COMMENTS: "false"
 
+  security-gate:
+    needs: [build-and-validate, Security-scans, secret-scans]
+    permissions: {}
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Store all results
+        shell: bash
+        env:
+          BUILD_RES: ${{needs.build-and-validate.result}}
+          SECURITY_RES: ${{needs.Security-scans.result}}
+          SECRET_RES: ${{needs.secret-scans.result}}
+        run: |
+            if [ "$BUILD_RES" = "success" ] && [ "$SECURITY_RES" = "success" ] && [ "$SECRET_RES" = "success" ] ;then
+              echo "Success"
+            else
+             echo "Failure"
+             exit 1
+            fi
+     
   production-build:
-    needs: [Security-scans, secret-scans]
+    needs: [security-gate]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_production == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10  
@@ -260,7 +281,7 @@ jobs:
 
   pipeline-summary:
     permissions: {}
-    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans]
+    needs: [build-and-validate , production-build , qa-validation-build, Security-scans, secret-scans, security-gate]
     if: ${{always()}}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -273,6 +294,7 @@ jobs:
           QA_BUILD_RESULT: ${{ needs.qa-validation-build.result }}
           SECURITY_SCANS_RESULT: ${{ needs.Security-scans.result}}
           SECRET_SCANS_RESULT: ${{ needs.secret-scans.result }}
+          SECURITY_GATE_RESULT: ${{ needs.security-gate.result }}     
           BRANCH_REF: ${{github.ref}}
           COMMIT_SHA: ${{ github.sha }}
           TRIGGER_TYPE: ${{ github.event_name }}
@@ -292,6 +314,7 @@ jobs:
           echo "- **Matrix Results** : **$MATRIX_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Security Scans Results** : **$SECURITY_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Secret Scans Results** : **$SECRET_SCANS_RESULT**" >> "$GITHUB_STEP_SUMMARY"    
+          echo "- **Secuirty gates Results** :  **$SECURITY_GATE_RESULT**" >> "$GITHUB_STEP_SUMMARY"   
           echo "- **Production Results** : **$PROD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **QA Results** : **$QA_BUILD_RESULT**" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Artifact Name** : **$ARTIFACT_NAME**" >> "$GITHUB_STEP_SUMMARY"
